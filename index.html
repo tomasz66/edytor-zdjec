@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Edytor zdjęć</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Edytor zdjęć">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0f0f0f">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="claude:search" content="Edytor zdjęć w stylu kliszy analogowej. Wybierasz zdjęcie z biblioteki, wybierasz jeden z dwudziestu czterech filtrów filmowych (także górskich) albo tworzysz własny styl z ulubionego zdjęcia (elegancja, premium, retro, wiosna, lato, zima), przesuwasz palcem po zdjęciu, żeby szybko porównać filtry, regulujesz ilość ziarna, dodajesz datę w rogu jak z dawnego aparatu, porównujesz z oryginałem i zapisujesz kopię w pełnej rozdzielczości. Ciemny, minimalistyczny interfejs podobny do edytora w aplikacji Zdjęcia.">
+<style>
+/* VOICE: cicha ciemnia, nic nie konkuruje ze zdjęciem
+   IDEA: stół podświetlany z paskiem negatywów - profile jak klatki filmu
+   PICTURE: samo zdjęcie, na całą szerokość
+   COLOUR and TYPE: neutralny grafit, ciepła biel papieru jako jedyny akcent; systemowy krój Apple
+   LAYOUT: zdjęcie u góry, pod nim pasek klatek i 2-3 suwaki; na komputerze panel z prawej */
+@font-face{font-family:DSEG7;src:url(https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2) format('woff2')}
+:root{color-scheme:dark;--bg:#0f0f0f;--panel:#171717;--line:#2a2a2a;--ink:#ecebe8;--mute:#8d8b87;--paper:#f1ede4}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;overflow:hidden;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;gap:8px}
+header h1{font-size:15px;font-weight:600;margin:0;letter-spacing:.01em;color:var(--mute)}
+.btn{min-height:40px;padding:0 14px;border-radius:20px}
+.ghost{color:var(--ink)}
+.prim{background:var(--paper);color:#111;font-weight:600}
+.prim:disabled{opacity:.35}
+#stage{position:relative;display:grid;place-items:center;overflow:hidden;touch-action:none}
+#cv{display:block;max-width:100%;max-height:100%;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#empty{display:grid;place-items:center;gap:14px;text-align:center;color:var(--mute);padding:24px}
+#empty .prim{min-height:48px;padding:0 22px;font-size:16px}
+#tag{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:4px 10px;border-radius:12px;font-size:13px;display:none}
+.tools{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:center;gap:8px;pointer-events:none}
+.tools button{pointer-events:auto;min-height:36px;padding:0 14px;border-radius:18px;background:rgba(20,20,20,.72);font-size:14px}
+.tools button[aria-pressed=true]{background:var(--paper);color:#111}
+#panel{background:var(--panel);border-top:1px solid var(--line);padding:8px 0 10px}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 12px 8px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.fr{flex:none;scroll-snap-align:start;width:88px;overflow-wrap:anywhere;hyphens:auto;display:grid;gap:5px;justify-items:center;font-size:12px;color:var(--mute);text-align:center;line-height:1.15}
+.fr canvas{width:84px;height:84px;border-radius:6px;background:#222;border:2px solid transparent;display:grid;place-items:center;font-size:26px;color:var(--mute)}
+.fr[aria-pressed=true]{color:var(--ink)}
+.fr[aria-pressed=true] canvas{border-color:var(--paper)}
+.fr .plus{width:84px;height:84px;border-radius:6px;background:#222;display:grid;place-items:center;font-size:30px;color:var(--mute)}
+.sep{flex:none;width:1px;background:var(--line);margin:6px 2px 24px}
+.row{display:grid;grid-template-columns:116px minmax(0,1fr) 52px;align-items:center;gap:10px;padding:0 16px;min-height:46px}
+.row label{font-size:14px;color:var(--ink);user-select:none;-webkit-user-select:none}
+.row output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;background:transparent;margin:0;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:var(--fill,#444)}
+input[type=range]::-moz-range-track{height:2px;background:var(--fill,#444)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--paper);margin-top:-11px;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--paper);border:0}
+.tabs{display:flex;gap:4px;padding:4px 12px 2px;border-top:1px solid var(--line);margin-top:4px}
+.tabs button{flex:1;min-height:40px;border-radius:8px;color:var(--mute);font-size:14px}
+.tabs button[aria-selected=true]{color:var(--ink);background:#232323}
+#sliders{min-height:150px;padding-top:4px}
+.chips{display:flex;gap:6px;padding:4px 16px 2px;flex-wrap:wrap}
+.chips button{min-height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line);color:var(--mute);font-size:13px}
+.chips button[aria-pressed=true]{border-color:var(--paper);color:var(--ink)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;place-items:center;z-index:10;padding:20px}
+.sheet.on{display:grid}
+.card{background:#1c1c1c;border:1px solid var(--line);border-radius:14px;padding:18px;width:min(380px,100%);display:grid;gap:12px}
+.card h2{font-size:17px;margin:0;font-weight:600}
+.card p{margin:0;color:var(--mute);font-size:14px}
+.card input[type=text]{font:16px/1.3 inherit;padding:10px 12px;border-radius:8px;border:1px solid #3a3a3a;background:#111;color:var(--ink);width:100%}
+.card .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.card .list{display:grid;gap:4px}
+.card .list button{text-align:left;min-height:44px;padding:0 12px;border-radius:8px;background:#242424}
+.card .list .warn{color:#ff8a7a}
+#res img{width:100%;max-height:52vh;object-fit:contain;border-radius:6px;background:#000;-webkit-touch-callout:default}
+.bar{height:3px;background:#2c2c2c;border-radius:2px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--paper);transition:width .15s}
+@media(min-width:900px){
+  body{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr)}
+  header{grid-column:1/3}
+  #panel{grid-row:2;grid-column:2;border-top:0;border-left:1px solid var(--line);overflow-y:auto}
+  .strip{flex-wrap:wrap;overflow:visible}
+}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js" defer></script>
+</head>
+<body>
+<header>
+  <button class="btn ghost" id="pick">Wybierz zdjęcie</button>
+  <h1>Edytor zdjęć</h1>
+  <button class="btn prim" id="save" disabled>Zapisz</button>
+</header>
+<main id="stage">
+  <div id="empty"><p>Wybierz zdjęcie z biblioteki. Potem przesuwaj palcem po zdjęciu, żeby zmieniać filtry.</p><button class="prim btn" id="pick2">Wybierz zdjęcie</button></div>
+  <canvas id="cv" hidden></canvas>
+  <div id="tag">Oryginał</div>
+  <div class="tools" id="tools" hidden>
+    <button id="before">Przytrzymaj: przed</button>
+    <button id="zoom" aria-pressed="false">1:1</button>
+    <button id="date" aria-pressed="false">Data</button>
+  </div>
+</main>
+<section id="panel">
+  <div class="strip" id="strip"></div>
+  <div class="row"><label for="gr">Ziarno</label><input type="range" id="gr" min="0" max="2" step="0.05"><output id="grO"></output></div>
+</section>
+<input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="refFile" accept="image/*" hidden>
+<div class="sheet" id="menu"><div class="card"><h2 id="menuT"></h2><p>Ten styl powstał z Twojego zdjęcia. Możesz go usunąć.</p><div class="acts"><button class="btn ghost" id="menuNo">Zamknij</button><button class="btn prim" id="menuDel">Usuń styl</button></div></div></div>
+
+<div class="sheet" id="res"><div class="card"><h2 id="resT">Zapisuję w pełnej rozdzielczości</h2><div class="bar"><i id="resBar"></i></div><img id="resImg" alt="Gotowe zdjęcie" hidden><p id="resP"></p><div class="acts"><button class="btn ghost" id="resNo">Zamknij</button><button class="btn prim" id="resOk" hidden>Zapisz do Zdjęć</button></div></div></div>
+
+<script>
+{
+/* ---------- Filtry (dane, bez logiki obrazu) ---------- */
+const KEYS = ['exp','con','hi','sh','wh','bl','fade','matte','roll','temp','tint','sat','vib','green','shH','shA','hiH','hiA','bal','shift','clar','tex','sharp','soft','bloom','hal','gAmt','gSize','gRough','gLum','gCol','gSoft','red','blue','vig'];
+const BASE = Object.fromEntries(KEYS.map(k => [k, 0]));
+Object.assign(BASE, {shH:.55, hiH:.09});
+// Charakter ziarna: drobne, klasyczne, mocne, miękkie
+const G = {
+  d:{gRough:.3, gLum:.85, gCol:.06, gSoft:.55, gSize:.3},
+  k:{gRough:.5, gLum:.8,  gCol:.12, gSoft:.45, gSize:.5},
+  m:{gRough:.85,gLum:.7,  gCol:.2,  gSoft:.25, gSize:.75},
+  s:{gRough:.35,gLum:.75, gCol:.08, gSoft:.85, gSize:.55}
+};
+const F = (grp, id, name, g, v) => ({grp, id, name, v:{...BASE, ...G[g], ...v}});
+const FILTERS = [
+
+  F('elegancja','riwiera','Riwiera','d',{con:.2,sat:-.05,vib:.1,temp:.25,hiA:.18,hiH:.1,shA:.15,shH:.52,blue:.3,roll:.7,hal:.1,bloom:.1,gAmt:.25,vig:.2}),
+  F('elegancja','wieczorowy','Wieczorowy','d',{con:.35,sat:-.3,bl:-.08,sh:-.05,temp:.05,shA:.12,shH:.58,hiA:.1,hiH:.09,matte:.15,roll:.6,clar:.05,gAmt:.25,vig:.3}),
+
+  F('premium','roz','Róż i błękit','d',{exp:.1,con:.25,sat:.15,vib:.1,hiA:.24,hiH:.95,shA:.35,shH:.6,gAmt:.3,vig:.1}),
+  F('premium','rdza','Rdza','k',{con:.2,sat:-.25,temp:.25,red:.5,shA:.25,shH:.05,hiA:.2,hiH:.08,fade:.35,matte:.3,shift:.2,gAmt:.5,vig:.3}),
+  F('premium','zloto100','Złoto 100','d',{temp:.3,tint:-.06,sat:-.05,con:.08,fade:.3,green:.5,hiA:.25,hiH:.11,roll:.6,gAmt:.45,vig:.25}),
+  F('premium','ultra','Ultra 50','d',{con:.35,sat:.25,vib:.12,temp:.15,red:.2,bl:-.1,roll:.5,gAmt:.3,vig:.3}),
+  F('premium','ekran','Ekran 25','d',{con:.45,sat:.15,red:-.2,blue:-.2,bl:-.15,temp:.08,wh:-.05,roll:.4,gAmt:.3,vig:.3}),
+  F('premium','vista','Vista 800','m',{tint:.08,temp:.12,con:.2,sat:.1,red:.3,fade:.2,gAmt:.8,vig:.35}),
+
+  F('retro','negatyw','Negatyw z lat 90','k',{con:.55,sat:-.25,fade:.3,matte:.3,shA:.45,shH:.5,hiA:.3,hiH:.1,green:.9,blue:.5,red:.5,shift:.3,roll:.4,hal:.15,gAmt:.65,vig:.4}),
+  F('retro','slajd','Slajd','d',{con:.45,sat:.18,vib:.15,bl:-.15,wh:.1,temp:.05,green:-.2,shA:.1,shH:.6,roll:.3,clar:.15,gAmt:.35,vig:.3}),
+  F('retro','zielona','Zielona 200','k',{tint:-.15,con:.25,sat:.05,fade:.3,shA:.3,shH:.4,hiA:.15,hiH:.14,shift:.3,gAmt:.8,vig:.45}),
+
+  F('wiosna','kwiecien','Kwiecień','s',{exp:.15,con:-.15,fade:.45,temp:.05,tint:.06,sat:-.05,vib:.2,hiA:.2,hiH:.95,shA:.15,shH:.5,soft:.2,bloom:.25,green:-.1,gAmt:.45,vig:.2}),
+  F('wiosna','zielen','Młoda zieleń','d',{con:.15,sat:.1,vib:.25,temp:.05,green:-.3,sh:.15,fade:.3,hiA:.15,hiH:.15,shA:.2,shH:.45,gAmt:.5,vig:.3,clar:.1}),
+  F('wiosna','deszcz','Po deszczu','k',{temp:-.15,con:.2,sat:-.1,fade:.35,sh:.1,blue:.3,shA:.3,shH:.52,clar:.2,green:.3,gAmt:.55,vig:.35}),
+
+  F('lato','morze','Nad morzem','s',{exp:.15,con:.05,fade:.5,temp:.2,sat:-.1,blue:.8,hiA:.2,hiH:.1,shA:.25,shH:.5,roll:.9,bloom:.25,gAmt:.5,vig:.2}),
+  F('lato','upal','Upał','k',{con:.5,sat:.08,vib:.1,temp:.35,red:.4,bl:-.1,hiA:.2,hiH:.1,hal:.3,gAmt:.6,vig:.45,shift:.2}),
+
+  F('zima','szron','Szron','d',{exp:.15,temp:-.45,tint:.02,con:.15,sat:-.35,fade:.35,hiA:.2,hiH:.58,shA:.3,shH:.6,roll:.7,bloom:.2,clar:.1,gAmt:.55,vig:.35,blue:.2}),
+  F('zima','grudzien','Grudzień','k',{exp:-.15,con:.35,temp:.25,sat:-.15,fade:.4,matte:.5,hal:.55,bloom:.4,shA:.4,shH:.58,hiA:.35,hiH:.09,gAmt:.8,vig:.6}),
+  F('gory','swit','Świt na szczycie','d',{exp:.1,con:.1,temp:-.1,tint:.05,sat:-.1,sh:.15,hiA:.3,hiH:.04,shA:.35,shH:.6,fade:.35,roll:.8,bloom:.25,hal:.15,gAmt:.35,vig:.25}),
+  F('gory','szlak','Popołudnie na szlaku','k',{con:.25,temp:.15,sat:-.15,green:.8,blue:.5,red:.3,shA:.2,shH:.52,hiA:.15,hiH:.1,matte:.3,fade:.25,clar:.25,roll:.5,gAmt:.45,vig:.3}),
+  F('gory','gran','Zachód na grani','k',{con:.3,temp:.45,tint:.05,sat:.05,vib:.1,bl:-.05,hiA:.4,hiH:.08,shA:.3,shH:.72,roll:.7,hal:.45,bloom:.35,gAmt:.45,vig:.4}),
+  F('gory','hala','Wiosenna hala','d',{exp:.1,con:.1,temp:.05,vib:.2,green:-.15,sh:.15,fade:.3,hiA:.15,hiH:.14,shA:.15,shH:.5,bloom:.15,clar:.1,gAmt:.35,vig:.2}),
+  F('gory','grzbiet','Letni grzbiet','d',{con:.3,temp:.2,sat:.05,vib:.15,blue:.5,green:.4,hiA:.2,hiH:.11,shA:.2,shH:.52,clar:.2,hal:.15,roll:.6,gAmt:.4,vig:.35}),
+  F('gory','polonina','Jesienna połonina','k',{con:.3,temp:.35,sat:.05,red:.5,green:1,shA:.3,shH:.55,hiA:.3,hiH:.07,matte:.35,fade:.3,clar:.15,gAmt:.55,vig:.45}),
+];
+const STORE = 'filmlab.v2';
+const MAX_CANVAS_AREA = 16777216;   // limit Safari na iPhonie dla jednego obrazu
+const PREVIEW_MAX = 2400;           // najdłuższy bok podglądu w pikselach
+const TILE = 2048;                  // eksport liczony kawałkami
+const JPEG_Q = .94;
+
+let sel = 'wieczorowy', grain = 1, dateOn = false, styles = [];
+const STYLE_STORE = 'filmlab.style';
+const STYLE_V = {...BASE, ...G.k, gAmt:.45, roll:.5};
+try { const s = JSON.parse(localStorage.getItem(STORE) || '{}'); sel = s.sel || sel; grain = s.grain ?? grain; dateOn = !!s.dateOn; styles = JSON.parse(localStorage.getItem(STYLE_STORE) || '[]'); } catch(e) {}
+const findF = id => FILTERS.find(f => f.id === id) || styles.find(f => f.id === id);
+if (!findF(sel)) { sel = FILTERS[0].id; }
+const persist = () => { try { localStorage.setItem(STORE, JSON.stringify({sel, grain, dateOn})); } catch(e) {} };
+const saveStyles = () => { try { localStorage.setItem(STYLE_STORE, JSON.stringify(styles)); } catch(e) {} };
+const params = id => { const f = findF(id), v = f ? (f.v || STYLE_V) : FILTERS[0].v; return KEYS.map(k => k === 'gAmt' ? v[k] * grain : v[k]); };
+
+/* ---------- Silnik obrazu (WebGL2) ---------- */
+const cv = document.getElementById('cv');
+const gl = cv.getContext('webgl2', {antialias:false, premultipliedAlpha:false, preserveDrawingBuffer:false});
+const VS = `#version 300 es
+void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0,1);}`;
+const COMMON = `#version 300 es
+precision highp float;precision highp int;out vec4 o;
+float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+vec3 toLin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
+`;
+// Obrót zdjęcia zgodnie z orientacją z aparatu
+const FS_ROT = COMMON + `uniform sampler2D t;uniform vec2 sz;uniform int r;
+void main(){vec2 d=gl_FragCoord.xy/sz,s=d;
+if(r==1)s=vec2(d.y,1.-d.x);else if(r==2)s=1.-d;else if(r==3)s=vec2(1.-d.y,d.x);
+o=texture(t,s);}`;
+// Zmniejszenie (opcjonalnie: tylko jasne partie, do poświaty)
+const FS_DOWN = COMMON + `uniform sampler2D t;uniform vec2 sz;uniform float lod;uniform int hl;
+void main(){vec3 c=textureLod(t,gl_FragCoord.xy/sz,lod).rgb;
+if(hl==1){vec3 l=toLin(c);c=l*smoothstep(.3,.85,luma(l));}o=vec4(c,1);}`;
+// Rozmycie Gaussa w jednym kierunku
+const FS_BLUR = COMMON + `uniform sampler2D t;uniform vec2 sz,dir;
+void main(){vec2 uv=gl_FragCoord.xy/sz;float w[5]=float[](.227027,.1945946,.1216216,.0540541,.0162162);
+vec3 c=texture(t,uv).rgb*w[0];for(int i=1;i<5;i++){vec2 d=dir*float(i)/sz;c+=(texture(t,uv+d).rgb+texture(t,uv-d).rgb)*w[i];}o=vec4(c,1);}`;
+/* Główny przebieg. Kolejność jak w ciemni:
+   detal i miękkość -> balans bieli, ekspozycja -> łagodne światła -> tony -> kolor
+   -> poświata -> uniesione czernie -> ziarno (na końcu, w pikselach oryginału) */
+const FS_MAIN = COMMON + `uniform sampler2D src,blr,glS,glW;uniform vec2 srcSz,org;uniform float sc,outH,cell;uniform int flip,bypass;uniform uint seed;uniform float u[35];uniform sampler2D lut,stamp;uniform int useT,useS;uniform vec3 offB,offR;uniform float tSat;uniform vec4 sRect;
+#define EXP u[0]
+#define CON u[1]
+#define HI u[2]
+#define SH u[3]
+#define WH u[4]
+#define BL u[5]
+#define FADE u[6]
+#define MATTE u[7]
+#define ROLL u[8]
+#define TEMP u[9]
+#define TINT u[10]
+#define SAT u[11]
+#define VIB u[12]
+#define GREEN u[13]
+#define SHH u[14]
+#define SHA u[15]
+#define HIH u[16]
+#define HIA u[17]
+#define BAL u[18]
+#define SHIFT u[19]
+#define CLAR u[20]
+#define TEX u[21]
+#define SHARP u[22]
+#define SOFT u[23]
+#define BLOOM u[24]
+#define HAL u[25]
+#define GAMT u[26]
+#define GROUGH u[28]
+#define GLUM u[29]
+#define GCOL u[30]
+#define GSOFT u[31]
+#define RED u[32]
+#define BLUE u[33]
+#define VIG u[34]
+uvec3 pcg(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return v;}
+float rnd(ivec2 p,uint ch){uvec3 h=pcg(uvec3(uvec2(p+ivec2(65536)),ch*7919u+seed));return float(h.x>>8u)/8388607.5-1.;}
+float vn(vec2 x,uint ch,float k){vec2 i=floor(x),f=fract(x);vec2 w=clamp((f-.5)*k+.5,0.,1.);w=w*w*(3.-2.*w);ivec2 c=ivec2(i);
+return mix(mix(rnd(c,ch),rnd(c+ivec2(1,0),ch),w.x),mix(rnd(c+ivec2(0,1),ch),rnd(c+ivec2(1,1),ch),w.x),w.y);}
+// Ziarno: trzy skale pod różnymi kątami + skupiska (ziarna zbijają się w grudki)
+float grain(vec2 q,uint ch){float k=mix(1.,2.6,GROUGH)*mix(1.,.75,GSOFT);
+float n=.62*vn(mat2(.8,-.6,.6,.8)*q,ch,k)+mix(.38,.14,GSOFT)*vn(mat2(.28,.96,-.96,.28)*q*1.8+17.3,ch+1u,k)+(.22+.18*GROUGH)*vn(q*.45+41.7,ch+2u,1.);
+return n*(1.+GROUGH*.5*vn(q*.16+3.1,ch+3u,1.))*2.2;}
+vec3 hue(float h){return clamp(abs(fract(h+vec3(0,2./3.,1./3.))*6.-3.)-1.,0.,1.);}
+vec3 tint(float h){vec3 c=hue(h);return c-luma(c);}
+vec3 shoulder(vec3 x,float r){float k=mix(1.,.62,r);vec3 t=max(x-k,0.)/max(1.-k,1e-3);return mix(min(x,1.),k+(1.-k)*(1.-exp(-t)),step(k,x)*step(.001,r));}
+void main(){
+vec2 op=vec2(gl_FragCoord.x,flip==1?outH-gl_FragCoord.y:gl_FragCoord.y);
+vec2 sp=org+op*sc,uv=sp/srcSz;float lf=log2(max(sc,1.));
+vec3 e=textureLod(src,uv,lf).rgb;
+if(bypass==1){o=vec4(e,1);return;}
+float L0=luma(e);
+vec3 bS=textureLod(src,uv,max(lf,1.3)).rgb,bT=textureLod(src,uv,max(lf,3.2)).rgb,bC=texture(blr,uv).rgb;
+float mid=1.-pow(abs(L0*2.-1.),2.);
+e+=(L0-luma(bS))*SHARP*1.2+(L0-luma(bT))*TEX*.6+(L0-luma(bC))*CLAR*.55*mid;
+e=mix(e,max(e,bC),SOFT*.45);
+// Styl z wybranego zdjęcia: krzywa jasności + kolor cieni, półtonów i świateł
+if(useT==1){float Y=luma(e),Y2=texture(lut,vec2((clamp(Y,0.,1.)*255.+.5)/256.,.5)).r;
+vec3 z=vec3(1.-smoothstep(0.,.5,Y2),0.,smoothstep(.5,1.,Y2));z.y=1.-z.x-z.z;
+float cb=(e.b-Y)*tSat+dot(z,offB),cr=(e.r-Y)*tSat+dot(z,offR),rr=Y2+cr,bb=Y2+cb;
+e=vec3(rr,(Y2-.2126*rr-.0722*bb)/.7152,bb);}
+vec3 lin=toLin(clamp(e,0.,1.));
+vec3 wb=vec3(1.+.22*TEMP+.05*TINT,1.-.12*TINT,1.-.28*TEMP+.05*TINT);
+lin*=wb/luma(wb)*exp2(EXP);
+vec3 v=shoulder(pow(max(lin,0.),vec3(1./2.2)),ROLL);
+float L=luma(v),sm=1.-smoothstep(0.,.55,L),hm=smoothstep(.45,1.,L);
+v+=SH*.15*sm+HI*.12*hm+WH*.08*smoothstep(.65,1.,L)+BL*.06*(1.-smoothstep(0.,.25,L));
+v=clamp(v,0.,1.);
+v=CON>0.?mix(v,v*v*(3.-2.*v),CON*.7):mix(v,.5+(v-.5)*.65,-CON);
+L=luma(v);
+float s=max(v.r,max(v.g,v.b))-min(v.r,min(v.g,v.b));
+v=L+(v-L)*(1.+SAT)*(1.+VIB*(1.-s)*1.2);
+float gw=clamp((v.g-max(v.r,v.b))*4.,0.,1.)*GREEN;
+v.r+=gw*.05;v.b-=gw*.02;v=mix(v,vec3(luma(v)),gw*.15);
+float rw=clamp((v.r-max(v.g,v.b))*3.,0.,1.),bw=clamp((v.b-max(v.r,v.g))*3.,0.,1.);
+v.g+=rw*RED*.07;v=mix(v,vec3(luma(v)),rw*RED*.15);
+v.g+=bw*BLUE*.08;v=mix(v,vec3(luma(v)),bw*BLUE*.3);
+L=luma(v);float piv=.5+BAL*.2;
+v+=tint(SHH)*SHA*.45*(1.-smoothstep(0.,piv,L))+tint(HIH)*HIA*.45*smoothstep(piv,1.,L);
+v.r+=SHIFT*.05*L;v.g-=SHIFT*.025*(1.-L);v.b+=SHIFT*(.09*(1.-L)-.06*L);
+vec3 l2=pow(max(v,0.),vec3(2.2));
+l2+=texture(glW,uv).rgb*BLOOM*.4+vec3(1.,.32,.12)*luma(texture(glS,uv).rgb)*HAL*.6*(1.-luma(v)*.6);
+v=pow(l2,vec3(1./2.2));
+vec2 dv=(uv-.5)*srcSz/max(srcSz.x,srcSz.y)*2.;v*=1.-VIG*.6*smoothstep(.45,1.35,length(dv));
+v=FADE*.18+v*(1.-FADE*.22);
+v=max(v,MATTE*.14+v*.55);
+if(useS==1){vec2 sq=(sp-sRect.xy)/sRect.zw;if(sq.x>=0.&&sq.y>=0.&&sq.x<1.&&sq.y<1.){vec4 s4=texture(stamp,sq);v=1.-(1.-v)*(1.-s4.rgb*s4.a);}}
+if(GAMT>0.){float a=GAMT*.12,oc=cell/sc;vec2 q;
+if(oc<1.){q=op+org/sc;a*=oc;}else q=sp/cell;
+float Lg=clamp(luma(v),0.,1.),w=mix(1.,.22+.78*pow(clamp(4.*Lg*(1.-Lg),0.,1.),.7),GLUM);
+vec3 g=vec3(grain(q,0u));
+if(GCOL>.001)g=mix(g,vec3(grain(q,10u),grain(q,20u),grain(q,30u)),GCOL);
+v+=g*a*w;}
+o=vec4(clamp(v,0.,1.),1);}`;
+
+function prog(fs) {
+  const p = gl.createProgram();
+  for (const [type, srcTxt] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(type); gl.shaderSource(sh, srcTxt); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { throw new Error(gl.getShaderInfoLog(sh)); }
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p);
+  const loc = {};
+  return {p, u: n => loc[n] ?? (loc[n] = gl.getUniformLocation(p, n))};
+}
+function tex(w, h, mip) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texStorage2D(gl.TEXTURE_2D, mip ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, gl.RGBA8, w, h);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return {t, w, h};
+}
+function target(t) {
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.t, 0);
+  gl.viewport(0, 0, t.w, t.h); return f;
+}
+function bindTex(pr, name, t, unit) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(pr.u(name), unit); }
+
+let PR = null;
+if (gl) {
+  PR = {rot: prog(FS_ROT), down: prog(FS_DOWN), blur: prog(FS_BLUR), main: prog(FS_MAIN)};
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
+}
+let img = null;   // {src, blr, glS, glW, w, h, seed, cell0, tc}
+let lutTex = null, stampTex = null, dummyTex = null, stampRect = [0, 0, 1, 1];
+if (gl) {
+  lutTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, lutTex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R16F, 256, 1);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) { gl.texParameteri(gl.TEXTURE_2D, k, v); }
+  dummyTex = tex(1, 1).t;
+}
+
+// Zmniejsza i rozmywa: tekstury pomocnicze do klarowności i poświaty
+function smallBlur(srcT, shortEdge, hl, passes) {
+  const k = shortEdge / Math.min(srcT.w, srcT.h), w = Math.max(8, Math.round(srcT.w * k)), h = Math.max(8, Math.round(srcT.h * k));
+  const a = tex(w, h), b = tex(w, h);
+  let f = target(a); gl.useProgram(PR.down.p); bindTex(PR.down, 't', srcT, 0);
+  gl.uniform2f(PR.down.u('sz'), w, h); gl.uniform1f(PR.down.u('lod'), Math.max(0, Math.log2(1 / k))); gl.uniform1i(PR.down.u('hl'), hl);
+  gl.drawArrays(gl.TRIANGLES, 0, 3); gl.deleteFramebuffer(f);
+  gl.useProgram(PR.blur.p); gl.uniform2f(PR.blur.u('sz'), w, h);
+  for (let i = 0; i < passes; i++) {
+    for (const [from, to, d] of [[a, b, [1.4, 0]], [b, a, [0, 1.4]]]) {
+      f = target(to); bindTex(PR.blur, 't', from, 0); gl.uniform2f(PR.blur.u('dir'), d[0], d[1]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3); gl.deleteFramebuffer(f);
+    }
+  }
+  gl.deleteTexture(b.t); return a;
+}
+
+function loadToGpu(bmp, rot) {
+  if (img) { for (const k of ['src', 'blr', 'glS', 'glW']) { gl.deleteTexture(img[k].t); } }
+  const maxT = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  if (Math.max(bmp.width, bmp.height) > maxT) { throw new Error('Zdjęcie jest większe niż obsługuje ten telefon.'); }
+  const side = rot === 1 || rot === 3, w = side ? bmp.height : bmp.width, h = side ? bmp.width : bmp.height;
+  const raw = tex(bmp.width, bmp.height, false);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+  const src = tex(w, h, true);
+  const f = target(src); gl.useProgram(PR.rot.p); bindTex(PR.rot, 't', raw, 0);
+  gl.uniform2f(PR.rot.u('sz'), w, h); gl.uniform1i(PR.rot.u('r'), rot);
+  gl.drawArrays(gl.TRIANGLES, 0, 3); gl.deleteFramebuffer(f); gl.deleteTexture(raw.t);
+  gl.bindTexture(gl.TEXTURE_2D, src.t); gl.generateMipmap(gl.TEXTURE_2D);
+  img = {src, w, h, blr: smallBlur(src, 320, 0, 2), glS: smallBlur(src, 400, 1, 1), glW: smallBlur(src, 110, 1, 2),
+         seed: (w * 7 + h * 13) >>> 0, cell0: Math.min(w, h) / 2000};
+}
+
+// Rysuje fragment zdjęcia: org = lewy górny róg w pikselach oryginału, sc = pikseli oryginału na piksel wyjścia
+function draw(id, org, sc, outW, outH, flip, bypass, noStamp) {
+  const vals = params(id), m = PR.main, tr = transferFor(id), sOn = dateOn && !noStamp && stampTex;
+  gl.useProgram(m.p);
+  gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, lutTex); gl.uniform1i(m.u('lut'), 4); gl.uniform1i(m.u('useT'), tr ? 1 : 0);
+  if (tr) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RED, gl.FLOAT, tr.lut); gl.uniform3fv(m.u('offB'), tr.offB); gl.uniform3fv(m.u('offR'), tr.offR); gl.uniform1f(m.u('tSat'), tr.sat); }
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, sOn ? stampTex : dummyTex); gl.uniform1i(m.u('stamp'), 5);
+  gl.uniform1i(m.u('useS'), sOn ? 1 : 0); gl.uniform4fv(m.u('sRect'), stampRect);
+  bindTex(m, 'src', img.src, 0); bindTex(m, 'blr', img.blr, 1); bindTex(m, 'glS', img.glS, 2); bindTex(m, 'glW', img.glW, 3);
+  gl.uniform2f(m.u('srcSz'), img.w, img.h); gl.uniform2f(m.u('org'), org[0], org[1]);
+  gl.uniform1f(m.u('sc'), sc); gl.uniform1f(m.u('outH'), outH);
+  gl.uniform1f(m.u('cell'), img.cell0 * (0.7 + 1.9 * vals[27]));
+  gl.uniform1i(m.u('flip'), flip); gl.uniform1i(m.u('bypass'), bypass ? 1 : 0);
+  gl.uniform1ui(m.u('seed'), img.seed); gl.uniform1fv(m.u('u[0]'), vals);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// Pełna rozdzielczość: liczona kawałkami, wynik RGBA wiersz po wierszu od góry
+async function renderFull(vals, onProgress) {
+  const {w, h} = img, out = new Uint8ClampedArray(w * h * 4), tile = tex(TILE, TILE), buf = new Uint8Array(TILE * TILE * 4);
+  const f = target(tile); let done = 0; const total = Math.ceil(w / TILE) * Math.ceil(h / TILE);
+  for (let y = 0; y < h; y += TILE) {
+    for (let x = 0; x < w; x += TILE) {
+      const tw = Math.min(TILE, w - x), th = Math.min(TILE, h - y);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, tw, th);
+      draw(vals, [x, y], 1, tw, th, 0, false);
+      gl.readPixels(0, 0, tw, th, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+      for (let r = 0; r < th; r++) { out.set(buf.subarray(r * tw * 4, (r + 1) * tw * 4), ((y + r) * w + x) * 4); }
+      onProgress(++done / total * .5);
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteTexture(tile.t);
+  return out;
+}
+
+/* ---------- Zapis JPEG z datą i aparatem z oryginału ---------- */
+const WORKER = `import encode from 'https://cdn.jsdelivr.net/npm/jpeg-js@0.4.4/lib/encoder.js/+esm';
+onmessage=e=>{const r=encode({data:e.data.data,width:e.data.w,height:e.data.h},e.data.q);const b=new Uint8Array(r.data);postMessage(b,[b.buffer]);};`;
+async function encodeJpeg(rgba, w, h) {
+  if (w * h <= MAX_CANVAS_AREA) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', JPEG_Q));
+    c.width = c.height = 1;
+    if (blob) { return new Uint8Array(await blob.arrayBuffer()); }
+  }
+  // Za duże dla przeglądarki: kodowanie w osobnym wątku
+  const url = URL.createObjectURL(new Blob([WORKER], {type:'text/javascript'}));
+  try {
+    return await new Promise((ok, bad) => {
+      const wk = new Worker(url, {type:'module'});
+      wk.onmessage = e => { wk.terminate(); ok(e.data); };
+      wk.onerror = e => { wk.terminate(); bad(new Error('Nie udało się zakodować JPEG.')); };
+      wk.postMessage({data: rgba, w, h, q: Math.round(JPEG_Q * 100)}, [rgba.buffer]);
+    });
+  } finally { URL.revokeObjectURL(url); }
+}
+function exifSeg(m) {
+  const str = (t, s) => s ? [t, 2, [...new TextEncoder().encode(String(s)), 0]] : null;
+  const len = e => e[1] === 3 ? 2 * e[2].length : e[1] === 4 ? 4 * e[2].length : e[2].length;
+  const pad = n => n + (n & 1);
+  const size = es => 2 + es.length * 12 + 4 + es.reduce((s, e) => s + (len(e) > 4 ? pad(len(e)) : 0), 0);
+  const exif = [str(0x9003, m.DateTimeOriginal), str(0x9004, m.DateTimeOriginal), str(0x9011, m.OffsetTimeOriginal)].filter(Boolean);
+  const ifd0 = [str(0x010F, m.Make), str(0x0110, m.Model), [0x0112, 3, [1]], str(0x0131, 'Edytor zdjec'), str(0x0132, m.DateTimeOriginal)].filter(Boolean);
+  if (exif.length) { ifd0.push([0x8769, 4, [8 + size(ifd0) + 12]]); }
+  const total = 8 + size(ifd0) + (exif.length ? size(exif) : 0), dv = new DataView(new ArrayBuffer(total));
+  dv.setUint16(0, 0x4949); dv.setUint16(2, 42, true); dv.setUint32(4, 8, true);
+  const write = (off, es) => {
+    dv.setUint16(off, es.length, true); let data = off + 2 + es.length * 12 + 4;
+    es.forEach((e, i) => {
+      const p = off + 2 + i * 12, n = len(e); let at = p + 8;
+      dv.setUint16(p, e[0], true); dv.setUint16(p + 2, e[1], true); dv.setUint32(p + 4, e[2].length, true);
+      if (n > 4) { dv.setUint32(p + 8, data, true); at = data; data += pad(n); }
+      e[2].forEach((v, j) => { if (e[1] === 2) { dv.setUint8(at + j, v); } else if (e[1] === 3) { dv.setUint16(at + 2 * j, v, true); } else { dv.setUint32(at + 4 * j, v, true); } });
+    });
+    dv.setUint32(off + 2 + es.length * 12, 0, true);
+  };
+  write(8, ifd0); if (exif.length) { write(8 + size(ifd0), exif); }
+  const tiff = new Uint8Array(dv.buffer), seg = new Uint8Array(10 + tiff.length);
+  seg.set([0xFF, 0xE1, (tiff.length + 8) >> 8, (tiff.length + 8) & 255, 0x45, 0x78, 0x69, 0x66, 0, 0]); seg.set(tiff, 10);
+  return seg;
+}
+function withExif(jpg, meta) {
+  if (!meta) { return jpg; }
+  let at = 2;
+  if (jpg[2] === 0xFF && jpg[3] === 0xE0) { at = 4 + (jpg[4] << 8 | jpg[5]); }
+  const seg = exifSeg(meta), out = new Uint8Array(jpg.length + seg.length);
+  out.set(jpg.subarray(0, at)); out.set(seg, at); out.set(jpg.subarray(at), at + seg.length);
+  return out;
+}
+
+/* ---------- Interfejs ---------- */
+const $ = id => document.getElementById(id);
+const stage = $('stage'), strip = $('strip');
+let meta = null, dl = null, zoom = false, focus = [0, 0], bypass = false, queued = false, fileName = 'zdjecie';
+window.claude?.use?.('downloads').then(d => { dl = d; }).catch(() => {});
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const ascii = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/[^\w-]+/g, '-');
+
+function fit() {
+  if (!img) { return; }
+  const r = stage.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 3);
+  let cw = r.width, ch = r.height;
+  if (!zoom) { const k = Math.min(cw / img.w, ch / img.h); cw = img.w * k; ch = img.h * k; }
+  let bw = Math.round(cw * dpr), bh = Math.round(ch * dpr);
+  const lim = Math.max(bw, bh) > PREVIEW_MAX ? PREVIEW_MAX / Math.max(bw, bh) : 1;
+  bw = Math.round(bw * lim); bh = Math.round(bh * lim);
+  cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+  if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+  render();
+}
+function render() {
+  if (queued || !img) { return; }
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
+    let org = [0, 0], sc = img.w / cv.width;
+    if (zoom) {
+      sc = 1;
+      focus[0] = Math.min(Math.max(focus[0], cv.width / 2), img.w - cv.width / 2);
+      focus[1] = Math.min(Math.max(focus[1], cv.height / 2), img.h - cv.height / 2);
+      org = [focus[0] - cv.width / 2, focus[1] - cv.height / 2];
+    }
+    draw(sel, org, sc, cv.width, cv.height, 1, bypass);
+  });
+}
+
+// Grupy filtrów i pasek miniatur: środek zdjęcia przepuszczony przez każdy filtr
+const THUMB = 160;
+function thumbs() {
+  const items = allF();
+  strip.innerHTML = items.map(f => `<button class="fr" data-id="${esc(f.id)}" aria-pressed="${f.id === sel}"><canvas width="${THUMB}" height="${THUMB}"></canvas>${esc(f.name)}</button>`).join('') +
+    '<button class="fr" id="addStyle"><span class="plus">+</span>Z mojego zdjęcia</button>';
+  insets(items);
+  showSel();
+  if (!img) { return; }
+  const t = tex(THUMB, THUMB), f = target(t), buf = new Uint8ClampedArray(THUMB * THUMB * 4), s = Math.min(img.w, img.h);
+  strip.querySelectorAll('.fr canvas').forEach((c, i) => {
+    draw(items[i].id, [(img.w - s) / 2, (img.h - s) / 2], s / THUMB, THUMB, THUMB, 0, false, true);
+    gl.readPixels(0, 0, THUMB, THUMB, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    c.getContext('2d').putImageData(new ImageData(buf, THUMB, THUMB), 0, 0);
+  });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteTexture(t.t);
+  insets(items);
+}
+// W rogu miniatury własnego stylu: zdjęcie, z którego powstał
+function insets(items) {
+  strip.querySelectorAll('.fr canvas').forEach((c, i) => {
+    if (!items[i].thumb) { return; }
+    const im = new Image();
+    im.onload = () => { const x = c.getContext('2d'); x.fillStyle = '#f1ede4'; x.fillRect(THUMB - 68, THUMB - 68, 62, 62); x.drawImage(im, THUMB - 65, THUMB - 65, 56, 56); };
+    im.src = items[i].thumb;
+  });
+}
+// Wszystkie filtry w jednym pasku, na końcu własne style
+const allF = () => [...FILTERS, ...styles];
+function showSel() {
+  strip.querySelectorAll('.fr').forEach(x => x.setAttribute('aria-pressed', x.dataset.id === sel));
+  strip.querySelector(`[data-id="${CSS.escape(sel)}"]`)?.scrollIntoView({block:'nearest', inline:'center'});
+}
+// Jeden suwak: ilość ziarna dla wszystkich filtrów, 0-200%
+const grIn = $('gr');
+function grainUi() {
+  const pct = grain * 50;
+  grIn.value = grain; $('grO').textContent = grain === 0 ? 'brak' : Math.round(grain * 100) + '%';
+  grIn.style.setProperty('--fill', `linear-gradient(90deg,var(--paper) ${pct}%,#444 ${pct}%)`);
+}
+grIn.addEventListener('input', () => { grain = +grIn.value; grainUi(); render(); persist(); });
+grIn.addEventListener('change', thumbs);
+grIn.addEventListener('dblclick', () => { grain = 1; grainUi(); render(); thumbs(); persist(); });
+strip.addEventListener('click', e => {
+  if (e.target.closest('#addStyle')) { $('refFile').value = ''; $('refFile').click(); return; }
+  const b = e.target.closest('[data-id]'); if (!b) { return; }
+  if (b.dataset.id === sel && styles.some(x => x.id === sel)) { $('menuT').textContent = findF(sel).name; $('menu').classList.add('on'); return; }
+  sel = b.dataset.id; showSel(); render(); persist();
+});
+
+/* ---------- Styl z ulubionego zdjęcia ----------
+   Z obu zdjęć liczymy: rozkład jasności (krzywa) i średni kolor w cieniach,
+   półtonach i światłach. Edytowane zdjęcie dostaje krzywą i kolory wzorca. */
+const STYLE_SIZE = 256;
+const STYLE_MIX = .85;   // 1 = pełne dopasowanie, mniej = łagodniej
+function statsOf(px) {
+  const hist = new Float64Array(256), cb = [0, 0, 0], cr = [0, 0, 0], wz = [1e-6, 1e-6, 1e-6];
+  let ch = 0, n = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255, y = .2126 * r + .7152 * g + .0722 * b;
+    const zs = 1 - Math.min(1, Math.max(0, y / .5)), zh = Math.min(1, Math.max(0, (y - .5) / .5)), z = [zs, 1 - zs - zh, zh];
+    hist[Math.min(255, y * 255 | 0)]++; n++;
+    for (let k = 0; k < 3; k++) { cb[k] += z[k] * (b - y); cr[k] += z[k] * (r - y); wz[k] += z[k]; }
+    ch += (b - y) ** 2 + (r - y) ** 2;
+  }
+  const cdf = []; let acc = 0;
+  for (let i = 0; i < 256; i++) { acc += hist[i]; cdf.push(+(acc / n).toFixed(4)); }
+  const r4 = x => +x.toFixed(4);
+  return {cdf, cb: cb.map((v, k) => r4(v / wz[k])), cr: cr.map((v, k) => r4(v / wz[k])), chroma: r4(Math.sqrt(ch / n))};
+}
+// Statystyki edytowanego zdjęcia: mała kopia z karty graficznej
+function srcStats() {
+  if (img.tc.src) { return img.tc.src; }
+  const k = STYLE_SIZE / Math.max(img.w, img.h), w = Math.round(img.w * k), h = Math.round(img.h * k);
+  const t = tex(w, h), f = target(t), buf = new Uint8Array(w * h * 4);
+  draw(FILTERS[0].id, [0, 0], img.w / w, w, h, 0, true, true);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteTexture(t.t);
+  return (img.tc.src = statsOf(buf));
+}
+function transferFor(id) {
+  const st = styles.find(x => x.id === id);
+  if (!st || !img) { return null; }
+  if (img.tc[id]) { return img.tc[id]; }
+  const s = srcStats(), r = st.ref, raw = new Float32Array(256), lut = new Float32Array(256);
+  let j = 0;
+  for (let i = 0; i < 256; i++) { while (j < 255 && r.cdf[j] < s.cdf[i]) { j++; } raw[i] = j / 255; }
+  // Wygładzenie krzywej i domieszka oryginału, żeby nie było pasów
+  for (let i = 0, prev = 0; i < 256; i++) {
+    let sum = 0, c = 0;
+    for (let d = -6; d <= 6; d++) { const q = i + d; if (q >= 0 && q < 256) { sum += raw[q]; c++; } }
+    prev = Math.max(prev, i / 255 * (1 - STYLE_MIX) + sum / c * STYLE_MIX); lut[i] = prev;
+  }
+  const sat = Math.min(1.3, Math.max(.5, r.chroma / Math.max(s.chroma, 1e-3)));
+  return (img.tc[id] = {lut, sat, offB: r.cb.map((v, k) => (v - s.cb[k] * sat) * STYLE_MIX), offR: r.cr.map((v, k) => (v - s.cr[k] * sat) * STYLE_MIX)});
+}
+$('refFile').onchange = async e => {
+  const file = e.target.files[0]; if (!file) { return; }
+  try {
+    const url = URL.createObjectURL(file), im = new Image(); im.src = url; await im.decode();
+    const k = STYLE_SIZE / Math.max(im.naturalWidth, im.naturalHeight), w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0, w, h);
+    const ref = statsOf(x.getImageData(0, 0, w, h).data);
+    const t = document.createElement('canvas'), m = Math.min(im.naturalWidth, im.naturalHeight); t.width = t.height = 96;
+    t.getContext('2d').drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, 0, 0, 96, 96);
+    URL.revokeObjectURL(url);
+    let n = styles.length + 1; while (styles.some(s => s.name === 'Mój styl ' + n)) { n++; }
+    const st = {id: 's' + Date.now(), name: 'Mój styl ' + n, ref, thumb: t.toDataURL('image/jpeg', .8)};
+    styles.push(st); saveStyles();
+    sel = st.id; thumbs(); render(); persist();
+  } catch(err) { alertBox('Nie udało się odczytać tego zdjęcia.'); }
+};
+$('menuNo').onclick = () => $('menu').classList.remove('on');
+$('menuDel').onclick = () => {
+  styles = styles.filter(x => x.id !== sel); saveStyles();
+  $('menu').classList.remove('on'); sel = FILTERS[0].id; thumbs(); render(); persist();
+};
+
+/* ---------- Data w rogu, jak z dawnego aparatu ---------- */
+const STAMP_W = 1024, STAMP_H = 256;
+function stampDate(m, file) {
+  const t = /^(\d{4}):(\d{2}):(\d{2})/.exec(m?.DateTimeOriginal || '');
+  return t ? new Date(+t[1], +t[2] - 1, +t[3]) : new Date(file.lastModified || Date.now());
+}
+async function makeStamp(d) {
+  try { await document.fonts.load('180px DSEG7'); } catch(e) {}
+  const c = document.createElement('canvas'); c.width = STAMP_W; c.height = STAMP_H;
+  // W kroju DSEG7 znak ! to pusta cyfra pełnej szerokości: odstępy jak na prawdziwym wyświetlaczu
+  const seg = document.fonts.check('150px DSEG7'), gap = seg ? '!' : ' ', two = n => (n < 10 ? gap : '') + n;
+  const x = c.getContext('2d'), txt = `${String(d.getFullYear()).slice(2)}${gap}${two(d.getMonth() + 1)}${gap}${two(d.getDate())}`;
+  x.font = '150px DSEG7, "Courier New", monospace'; x.textAlign = 'right'; x.textBaseline = 'middle';
+  x.fillStyle = '#ffa04a'; x.shadowColor = 'rgba(255,96,16,.95)'; x.shadowBlur = 22;
+  const right = STAMP_W - 24;
+  for (let i = 0; i < 2; i++) { x.fillText(txt, right, STAMP_H / 2); }
+  if (!stampTex) { stampTex = tex(STAMP_W, STAMP_H).t; }
+  gl.bindTexture(gl.TEXTURE_2D, stampTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  const sh = Math.min(img.w, img.h), hh = sh * .07, ww = hh * STAMP_W / STAMP_H;
+  stampRect = [img.w - ww - sh * .03, img.h - hh - sh * .035, ww, hh];
+  render();
+}
+$('date').onclick = () => { dateOn = !dateOn; $('date').setAttribute('aria-pressed', dateOn); render(); persist(); };
+
+// Wczytanie zdjęcia: dekodowanie, orientacja, metadane
+async function openFile(file) {
+  if (!file) { return; }
+  if (!gl) { alertBox('Ta przeglądarka nie obsługuje WebGL2, więc edytor nie może działać.'); return; }
+  $('empty').innerHTML = '<p>Wczytuję zdjęcie…</p>';
+  try {
+    const url = URL.createObjectURL(file), el = new Image(); el.src = url; await el.decode();
+    const bmp = await createImageBitmap(file, {imageOrientation:'from-image', colorSpaceConversion:'default'});
+    meta = null;
+    try { meta = await window.exifr?.parse(file, {pick:['DateTimeOriginal', 'OffsetTimeOriginal', 'Make', 'Model', 'Orientation'], reviveValues:false, translateValues:false}); } catch(e) {}
+    // Jeśli przeglądarka nie obróciła pikseli, obracamy sami
+    const swapped = (bmp.width > bmp.height) !== (el.naturalWidth > el.naturalHeight) && bmp.width !== bmp.height;
+    const rot = swapped ? (meta?.Orientation === 8 ? 3 : 1) : 0;
+    loadToGpu(bmp, rot); bmp.close(); URL.revokeObjectURL(url);
+    img.tc = {};
+    makeStamp(stampDate(meta, file));
+    fileName = ascii(file.name.replace(/\.[^.]+$/, '')) || 'zdjecie';
+    zoom = false; $('zoom').setAttribute('aria-pressed', 'false');
+    focus = [img.w / 2, img.h / 2];
+    $('empty').hidden = true; cv.hidden = false; $('tools').hidden = false; $('save').disabled = false;
+    thumbs(); fit();
+  } catch(err) {
+    $('empty').innerHTML = '<p>Nie udało się otworzyć tego zdjęcia.</p><button class="prim btn" id="pick3">Wybierz inne</button>';
+    $('pick3').onclick = () => $('file').click();
+  }
+}
+const pick = () => { $('file').value = ''; $('file').click(); };
+$('pick').onclick = pick; $('pick2').onclick = pick;
+$('file').onchange = e => openFile(e.target.files[0]);
+
+// Przed/po: przytrzymanie przycisku albo zdjęcia; 1:1 - przesuwanie palcem
+const hold = on => { bypass = on; $('tag').textContent = 'Oryginał'; $('tag').style.display = on ? 'block' : 'none'; render(); };
+// Przesunięcie palcem po zdjęciu: w lewo następny filtr, w prawo poprzedni
+const SWIPE_PX = 40, HOLD_MS = 180;
+let swipe = null, tagTimer = 0;
+function step(dir) {
+  const list = allF(), i = list.findIndex(f => f.id === sel);
+  sel = list[(i + dir + list.length) % list.length].id; showSel(); render(); persist();
+  const tag = $('tag'); tag.textContent = findF(sel).name; tag.style.display = 'block';
+  clearTimeout(tagTimer); tagTimer = setTimeout(() => { if (!bypass) { tag.style.display = 'none'; } }, 900);
+}
+for (const el of [$('before')]) {
+  el.addEventListener('pointerdown', e => { e.preventDefault(); hold(true); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) { el.addEventListener(ev, () => hold(false)); }
+}
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  if (zoom) { drag = [e.clientX, e.clientY]; return; }
+  swipe = {x: e.clientX, y: e.clientY, t: setTimeout(() => hold(true), HOLD_MS)};
+});
+cv.addEventListener('pointermove', e => {
+  if (swipe && Math.abs(e.clientX - swipe.x) > SWIPE_PX && !bypass) {
+    clearTimeout(swipe.t); step(e.clientX < swipe.x ? 1 : -1); swipe = null;
+  }
+  if (!drag) { return; }
+  const k = cv.width / cv.clientWidth;
+  focus[0] -= (e.clientX - drag[0]) * k; focus[1] -= (e.clientY - drag[1]) * k; drag = [e.clientX, e.clientY]; render();
+});
+for (const ev of ['pointerup', 'pointercancel']) { cv.addEventListener(ev, () => { if (swipe) { clearTimeout(swipe.t); swipe = null; } drag = null; if (bypass) { hold(false); } }); }
+$('zoom').onclick = () => { zoom = !zoom; $('zoom').setAttribute('aria-pressed', zoom); fit(); };
+new ResizeObserver(fit).observe(stage);
+
+// Eksport w pełnej rozdzielczości
+let outBlob = null, outName = '';
+function alertBox(msg) { $('resT').textContent = msg; $('resP').textContent = ''; $('resImg').hidden = true; $('resOk').hidden = true; $('res').classList.add('on'); }
+$('save').onclick = async () => {
+  if (!img) { return; }
+  const vals = sel, bar = $('resBar');
+  $('resT').textContent = 'Zapisuję w pełnej rozdzielczości'; $('resP').textContent = `${img.w} × ${img.h} pikseli. To potrwa kilka sekund.`;
+  $('resImg').hidden = true; $('resOk').hidden = true; bar.style.width = '0'; bar.parentNode.hidden = false; $('res').classList.add('on');
+  try {
+    const rgba = await renderFull(vals, p => { bar.style.width = (p * 100) + '%'; });
+    bar.style.width = '60%';
+    const jpg = withExif(await encodeJpeg(rgba, img.w, img.h), meta);
+    bar.style.width = '100%';
+    outBlob = new Blob([jpg], {type:'image/jpeg'});
+    const name = findF(sel)?.name || 'film';
+    outName = `${fileName}-${ascii(name)}.jpg`;
+    $('resImg').src = URL.createObjectURL(outBlob); $('resImg').hidden = false; bar.parentNode.hidden = true;
+    $('resT').textContent = 'Gotowe';
+    const canSave = dl || canShare();
+    $('resP').textContent = (canSave ? 'Stuknij „Zapisz do Zdjęć”, a potem w arkuszu wybierz „Zapisz obraz”. ' : '') + 'Możesz też przytrzymać zdjęcie i wybrać „Dodaj do Zdjęć”. Oryginał zostaje bez zmian.';
+    $('resOk').hidden = !canSave;
+  } catch(err) {
+    $('resT').textContent = 'Nie udało się zapisać'; $('resP').textContent = String(err.message || err); bar.parentNode.hidden = true;
+  }
+};
+// Poza Claude (adres w Safari, ikona na ekranie): zwykły arkusz udostępniania iPhone'a
+const outFile = () => new File([outBlob], outName, {type: 'image/jpeg'});
+const canShare = () => { try { return !!navigator.canShare?.({files: [outFile()]}); } catch(e) { return false; } };
+$('resOk').onclick = async () => {
+  try {
+    if (dl) { await dl.save({filename: outName, data: outBlob}); } else { await navigator.share({files: [outFile()]}); }
+    $('resP').textContent = 'Zapisane. Oryginał zostaje bez zmian.';
+  } catch(e) {
+    if (e?.code !== 'declined' && e?.name !== 'AbortError') { $('resP').textContent = 'Zapis przez arkusz nie zadziałał. Przytrzymaj zdjęcie i wybierz „Dodaj do Zdjęć”.'; }
+  }
+};
+$('resNo').onclick = () => { $('res').classList.remove('on'); if ($('resImg').src) { URL.revokeObjectURL($('resImg').src); $('resImg').removeAttribute('src'); } };
+cv.addEventListener('webglcontextlost', () => alertBox('Telefon zwolnił pamięć grafiki. Odśwież stronę i wybierz zdjęcie ponownie.'));
+
+$('date').setAttribute('aria-pressed', dateOn);
+grainUi(); thumbs();
+}
+</script>
+</body>
+</html>
