@@ -127,36 +127,19 @@ const G = {
 };
 const F = (grp, id, name, g, v) => ({grp, id, name, v:{...BASE, ...G[g], ...v}});
 const FILTERS = [
-
-  F('elegancja','riwiera','Riwiera','d',{con:.2,sat:-.05,vib:.1,temp:.25,hiA:.18,hiH:.1,shA:.15,shH:.52,blue:.3,roll:.7,hal:.1,bloom:.1,gAmt:.25,vig:.2}),
-  F('elegancja','wieczorowy','Wieczorowy','d',{con:.35,sat:-.3,bl:-.08,sh:-.05,temp:.05,shA:.12,shH:.58,hiA:.1,hiH:.09,matte:.15,roll:.6,clar:.05,gAmt:.25,vig:.3}),
-
+  F('sport','przelecz','Przełęcz','k',{exp:-.3,con:.35,sat:-.45,temp:.3,green:2.2,blue:.9,red:.2,bl:-.2,shA:.1,shH:.6,hiA:.06,hiH:.7,roll:.8,clar:.2,gAmt:.5,vig:.35}),
+  F('sport','podjazd','Podjazd','d',{exp:-.3,con:.1,sat:-.35,temp:-.05,green:.8,blue:1.1,fade:.45,matte:.25,shA:.28,shH:.47,hiA:.2,hiH:.49,roll:.9,soft:.12,gAmt:.35,vig:.3}),
+  F('sport','serpentyna','Serpentyna','d',{exp:-.5,con:.6,temp:.15,sat:-.12,blue:.6,green:1.2,sh:-.4,bl:-.3,shA:.14,shH:.47,hiA:.26,hiH:.06,fade:.12,roll:.7,gAmt:.35,vig:.4}),
+  F('sport','kilometr','Ostatni kilometr','k',{exp:-.4,con:.6,temp:.85,tint:.08,red:-.35,sat:-.08,green:2,blue:.8,sh:-.35,bl:-.25,shA:.14,shH:.05,hiA:.38,hiH:.09,roll:.8,hal:.35,bloom:.1,gAmt:.45,vig:.5}),
+  F('sport','noc','Nocny wyścig','k',{exp:-.1,con:.8,temp:-.35,sat:-.1,red:-.8,green:-.6,hi:.6,wh:.8,bl:-.5,sh:-.2,shA:.2,shH:.55,hal:.4,bloom:.75,clar:.25,gAmt:.55,vig:.4}),
+  F('sport','las','Leśna szosa','d',{exp:.15,con:.6,temp:-.12,tint:.08,sat:-.38,hi:.9,wh:1,sh:-.35,bl:-.2,green:-1.6,blue:.8,shA:.14,shH:.42,clar:.15,gAmt:.2,vig:.1}),
   F('premium','roz','Róż i błękit','d',{exp:.1,con:.25,sat:.15,vib:.1,hiA:.24,hiH:.95,shA:.35,shH:.6,gAmt:.3,vig:.1}),
   F('premium','rdza','Rdza','k',{con:.2,sat:-.25,temp:.25,red:.5,shA:.25,shH:.05,hiA:.2,hiH:.08,fade:.35,matte:.3,shift:.2,gAmt:.5,vig:.3}),
-  F('premium','zloto100','Złoto 100','d',{temp:.3,tint:-.06,sat:-.05,con:.08,fade:.3,green:.5,hiA:.25,hiH:.11,roll:.6,gAmt:.45,vig:.25}),
   F('premium','ultra','Ultra 50','d',{con:.35,sat:.25,vib:.12,temp:.15,red:.2,bl:-.1,roll:.5,gAmt:.3,vig:.3}),
-  F('premium','ekran','Ekran 25','d',{con:.45,sat:.15,red:-.2,blue:-.2,bl:-.15,temp:.08,wh:-.05,roll:.4,gAmt:.3,vig:.3}),
-  F('premium','vista','Vista 800','m',{tint:.08,temp:.12,con:.2,sat:.1,red:.3,fade:.2,gAmt:.8,vig:.35}),
-
   F('retro','negatyw','Negatyw z lat 90','k',{con:.55,sat:-.25,fade:.3,matte:.3,shA:.45,shH:.5,hiA:.3,hiH:.1,green:.9,blue:.5,red:.5,shift:.3,roll:.4,hal:.15,gAmt:.65,vig:.4}),
-  F('retro','slajd','Slajd','d',{con:.45,sat:.18,vib:.15,bl:-.15,wh:.1,temp:.05,green:-.2,shA:.1,shH:.6,roll:.3,clar:.15,gAmt:.35,vig:.3}),
-  F('retro','zielona','Zielona 200','k',{tint:-.15,con:.25,sat:.05,fade:.3,shA:.3,shH:.4,hiA:.15,hiH:.14,shift:.3,gAmt:.8,vig:.45}),
-
   F('wiosna','kwiecien','Kwiecień','s',{exp:.15,con:-.15,fade:.45,temp:.05,tint:.06,sat:-.05,vib:.2,hiA:.2,hiH:.95,shA:.15,shH:.5,soft:.2,bloom:.25,green:-.1,gAmt:.45,vig:.2}),
-  F('wiosna','zielen','Młoda zieleń','d',{con:.15,sat:.1,vib:.25,temp:.05,green:-.3,sh:.15,fade:.3,hiA:.15,hiH:.15,shA:.2,shH:.45,gAmt:.5,vig:.3,clar:.1}),
-  F('wiosna','deszcz','Po deszczu','k',{temp:-.15,con:.2,sat:-.1,fade:.35,sh:.1,blue:.3,shA:.3,shH:.52,clar:.2,green:.3,gAmt:.55,vig:.35}),
-
-  F('lato','morze','Nad morzem','s',{exp:.15,con:.05,fade:.5,temp:.2,sat:-.1,blue:.8,hiA:.2,hiH:.1,shA:.25,shH:.5,roll:.9,bloom:.25,gAmt:.5,vig:.2}),
-  F('lato','upal','Upał','k',{con:.5,sat:.08,vib:.1,temp:.35,red:.4,bl:-.1,hiA:.2,hiH:.1,hal:.3,gAmt:.6,vig:.45,shift:.2}),
-
   F('zima','szron','Szron','d',{exp:.15,temp:-.45,tint:.02,con:.15,sat:-.35,fade:.35,hiA:.2,hiH:.58,shA:.3,shH:.6,roll:.7,bloom:.2,clar:.1,gAmt:.55,vig:.35,blue:.2}),
-  F('zima','grudzien','Grudzień','k',{exp:-.15,con:.35,temp:.25,sat:-.15,fade:.4,matte:.5,hal:.55,bloom:.4,shA:.4,shH:.58,hiA:.35,hiH:.09,gAmt:.8,vig:.6}),
-  F('gory','swit','Świt na szczycie','d',{exp:.1,con:.1,temp:-.1,tint:.05,sat:-.1,sh:.15,hiA:.3,hiH:.04,shA:.35,shH:.6,fade:.35,roll:.8,bloom:.25,hal:.15,gAmt:.35,vig:.25}),
-  F('gory','szlak','Popołudnie na szlaku','k',{con:.25,temp:.15,sat:-.15,green:.8,blue:.5,red:.3,shA:.2,shH:.52,hiA:.15,hiH:.1,matte:.3,fade:.25,clar:.25,roll:.5,gAmt:.45,vig:.3}),
   F('gory','gran','Zachód na grani','k',{con:.3,temp:.45,tint:.05,sat:.05,vib:.1,bl:-.05,hiA:.4,hiH:.08,shA:.3,shH:.72,roll:.7,hal:.45,bloom:.35,gAmt:.45,vig:.4}),
-  F('gory','hala','Wiosenna hala','d',{exp:.1,con:.1,temp:.05,vib:.2,green:-.15,sh:.15,fade:.3,hiA:.15,hiH:.14,shA:.15,shH:.5,bloom:.15,clar:.1,gAmt:.35,vig:.2}),
-  F('gory','grzbiet','Letni grzbiet','d',{con:.3,temp:.2,sat:.05,vib:.15,blue:.5,green:.4,hiA:.2,hiH:.11,shA:.2,shH:.52,clar:.2,hal:.15,roll:.6,gAmt:.4,vig:.35}),
-  F('gory','polonina','Jesienna połonina','k',{con:.3,temp:.35,sat:.05,red:.5,green:1,shA:.3,shH:.55,hiA:.3,hiH:.07,matte:.35,fade:.3,clar:.15,gAmt:.55,vig:.45}),
 ];
 const STORE = 'filmlab.v2';
 const MAX_CANVAS_AREA = 16777216;   // limit Safari na iPhonie dla jednego obrazu
@@ -164,7 +147,7 @@ const PREVIEW_MAX = 2400;           // najdłuższy bok podglądu w pikselach
 const TILE = 2048;                  // eksport liczony kawałkami
 const JPEG_Q = .94;
 
-let sel = 'wieczorowy', grain = 1, dateOn = false, styles = [];
+let sel = 'serpentyna', grain = 1, dateOn = false, styles = [];
 const STYLE_STORE = 'filmlab.style';
 const STYLE_V = {...BASE, ...G.k, gAmt:.45, roll:.5};
 try { const s = JSON.parse(localStorage.getItem(STORE) || '{}'); sel = s.sel || sel; grain = s.grain ?? grain; dateOn = !!s.dateOn; styles = JSON.parse(localStorage.getItem(STYLE_STORE) || '[]'); } catch(e) {}
